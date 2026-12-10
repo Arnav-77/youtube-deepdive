@@ -52,12 +52,30 @@ def compare(spot: dict, agent: dict) -> dict:
     return {"pairs": pairs, "problems": problems, "blank": blank}
 
 
-def table_lines(pairs: list) -> list[str]:
+def cohen_kappa(pairs: list) -> float | None:
+    """Cohen's kappa over (row, column) label pairs. Pure.
+
+    kappa = (observed agreement - chance agreement) / (1 - chance agreement),
+    where chance agreement comes from each rater's own label shares. None when
+    it is undefined: no pairs, or chance agreement is 1 (both raters used one
+    and the same label for every item)."""
+    n = len(pairs)
+    if not n:
+        return None
+    po = sum(1 for a, b in pairs if a == b) / n
+    pe = sum((sum(1 for a, _ in pairs if a == c) / n) * (sum(1 for _, b in pairs if b == c) / n)
+             for c in ORDER)
+    if pe == 1:
+        return None
+    return (po - pe) / (1 - pe)
+
+
+def table_lines(pairs: list, rows: str = "Arnav", cols: str = "AI judge") -> list[str]:
     n = len(pairs)
     agree = sum(1 for a, b in pairs if a == b)
-    lines = [f"labelled by Arnav: {n}",
+    lines = [f"labelled by {rows}: {n}",
              f"agreement: {100 * agree / n:.0f}% ({agree}/{n})" if n else "agreement: n/a (0 of 0)",
-             "rows: Arnav, columns: AI judge",
+             f"rows: {rows}, columns: {cols}",
              " " * 13 + "".join(f"{c:>13}" for c in ORDER)]
     for r in ORDER:
         lines.append(f"{r:<13}" + "".join(f"{sum(1 for a, b in pairs if a == r and b == c):>13}" for c in ORDER))
@@ -89,6 +107,8 @@ def main() -> None:
     print(f"not yet labelled: {result['blank']}")
     for line in table_lines(result["pairs"]):
         print(line)
+    k = cohen_kappa(result["pairs"])
+    print("Cohen's kappa: " + (f"{k:.2f}" if k is not None else "undefined"))
     if "--json" in sys.argv:
         import json
         out = Path(sys.argv[sys.argv.index("--json") + 1])

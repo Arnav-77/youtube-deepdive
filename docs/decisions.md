@@ -1,5 +1,18 @@
 # Design decisions
 
+## 10 Dec 2026: a second AI judge (Gemini) checks the Claude judge's grounding labels, while the human spot check is postponed
+
+**Decision.** `evaluation/second_judge.py` sends the same 20 spot-check segments (seed 20261118), each with the excerpts it cites, the question and the rubric copied from `docs/grounding.md`, to Gemini through LiteLLM at temperature 0. The Gemini judge never sees the Claude judge's label: items come from `spot_check_labels.yaml`, which holds none, and the Claude labels file is read only after every call is made. The result is reported as agreement between two AI judges from different model families (percent, 3x3 table, Cohen's kappa), never as accuracy.
+
+**Why.** Arnav's 20-segment hand check is postponed, which left the grounding numbers with no outside check at all. A judge from another model family can catch labels one model family gets wrong. It costs at most 25 free-tier calls and no database.
+
+**Alternatives considered.**
+- Wait for the human spot check. Not rejected, only postponed: the README says a human spot check is planned, and only that can measure accuracy.
+- A second Claude judge. Rejected: the same model family is likely to share the same blind spots, so agreement would say little.
+- Show the second judge the first label and ask it to confirm or reject. Rejected: anchoring would push agreement up.
+
+**Limits.** Two AI judges can agree and both be wrong. With n = 20, one label moves agreement by 5 points, and kappa is unstable or undefined when one label dominates, which is expected here.
+
 ## 18 Nov 2026: every model attempt in generate() has a 45-second timeout
 
 **Decision.** `generate()` passes `timeout=MODEL_TIMEOUT_S` (45) to `litellm.completion`. LiteLLM applies it to each attempt in a fallback chain (checked against the installed version with a fake provider call: both attempts received `timeout=45`), so the primary model plus one backup take at most 90 seconds. A timeout is an ordinary exception, so `generate()` still returns an error field and never raises, and `/ask` answers 502.

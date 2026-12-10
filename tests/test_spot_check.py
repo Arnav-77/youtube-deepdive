@@ -49,3 +49,22 @@ def test_summary_text_states_the_sample_size():
     assert summary_text([]) == "no segments labelled yet"
     text = summary_text([("supported", "supported"), ("partly", "supported")])
     assert "2 of the 20" in text and "1 of 2 (50%)" in text and "rough check" in text
+
+
+def test_cohen_kappa_known_values():
+    from evaluation.spot_check_agreement import cohen_kappa
+    assert cohen_kappa([]) is None
+    # both raters always say supported: chance agreement is 1, kappa undefined
+    assert cohen_kappa([("supported", "supported")] * 5) is None
+    # perfect agreement with two labels in use
+    assert cohen_kappa([("supported", "supported"), ("partly", "partly")]) == 1.0
+    # po = 0.5, pe = 0.5*0.5 + 0.5*0.5 = 0.5, so kappa = 0
+    pairs = [("supported", "supported"), ("supported", "partly"),
+             ("partly", "supported"), ("partly", "partly")]
+    assert cohen_kappa(pairs) == 0.0
+
+
+def test_table_lines_names_the_raters():
+    lines = table_lines([("supported", "supported")], rows="second judge", cols="first judge")
+    assert lines[0] == "labelled by second judge: 1"
+    assert lines[2] == "rows: second judge, columns: first judge"
