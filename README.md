@@ -48,7 +48,7 @@ YouTube blocks transcript requests from Render's servers, so the live server nev
 
 ## Results
 
-From the final evaluation on 18 Nov 2026. Every number is in `evaluation/REPORT_DATA.md` with the file and command it came from.
+Retrieval, grounding and the latency test are from the final evaluation on 18 Nov 2026; every one of those numbers is in `evaluation/REPORT_DATA.md` with the file and command it came from. The second AI judge and the production log summary were added on 10 Dec 2026; their source files are named next to them. Laptop numbers (retrieval and grounding, run against the dev database branch) and production numbers (the deployed server) are kept apart.
 
 **Retrieval, human-labelled** (`evaluation/golden_set.yaml`, 14 questions on 4 reported videos, top 5, `evaluation/results/retrieval_human.txt`):
 
@@ -72,11 +72,26 @@ From the final evaluation on 18 Nov 2026. Every number is in `evaluation/REPORT_
 | 19 human questions | 31/31 | 18/18 answered | 1 false refusal ("how to be consistent") |
 | 40 AI-written questions | 33/35 | 18/20 answered | 19 of 19 negatives refused correctly, 0 missed, 1 false refusal |
 
-**Grounding, Arnav's labels:** 1 scored answer so far (3/3 segments supported). Agreement with the AI judge exists on only 2 answers, far too few to trust. A 20-segment hand check was prepared (`evaluation/spot_check_labels.yaml`) but not done, so the grounding figures are an AI judge's assessment.
+**Grounding, second AI judge** (`evaluation/second_judge.py`, `evaluation/results/second_judge_agreement.txt`, labels in `evaluation/results/second_judge_labels.json`). This is agreement between two AI judges from different model families, not accuracy. gemini-3.6-flash labelled the 20 spot-check segments (picked at random with seed 20261118 from 108 Claude-labelled segments) with the same rubric, at temperature 0, without seeing the Claude labels. The two judges agreed on 20 of 20 segments (100%), Cohen's kappa 1.00; both labelled 19 supported and 1 partly. n = 20 is small and one label dominates, so kappa rests on that single "partly" segment: had either judge called it supported, agreement would be 19/20 (95%) and kappa 0.00. Two judges agreeing does not show that either is right. Before the run I predicted 80 to 95% agreement and kappa near 0; that prediction was wrong.
+
+**Grounding, Arnav's labels:** 1 scored answer so far (3/3 segments supported). Agreement with the Claude judge exists on only 2 answers, far too few to trust. A human spot check of the AI labels is planned.
 
 **Citation rate** (proposal: at least 90% of responses cite timestamps; `evaluation/results/citation_rate.txt`): earlier answers on the dev branch 40/43 (93.0%). In this run 39/59 (66.1%) overall, because 19 questions were built to be unanswerable and a correct refusal cites nothing; 38/38 (100%) of the answers that were not refusals.
 
-**Production latency** (`evaluation/results/live_latency_production.txt`: 25 questions sent one at a time, 8 seconds apart, to the deployed server on 18 Nov 2026; all 25 answered; server latency P50 1.8 s, P95 46.2 s, mean 8.5 s, max 48.3 s). Three requests took 46 to 48 s, which fits the 45-second timeout cutting off a slow main model and the backup answering in a few seconds (the per-request model was not recorded by this script, so that is an inference); one took 27 s and the other 21 took under 7 s. n = 25, so the P95 is near the slowest requests. The full production request log was not exported for the report.
+**Live latency test, production** (`evaluation/results/live_latency_production.txt`: 25 questions sent one at a time, 8 seconds apart, to the deployed server on 18 Nov 2026; all 25 answered; server latency P50 1.8 s, P95 46.2 s, mean 8.5 s, max 48.3 s). Three requests took 46 to 48 s, which fits the 45-second timeout cutting off a slow main model and the backup answering in a few seconds (the per-request model was not recorded by this script, so that is an inference); one took 27 s and the other 21 took under 7 s. n = 25, so the P95 is near the slowest requests. These 25 requests are also rows in the production log below (all 25 latencies appear in the export), so the two are not independent samples.
+
+**Production log** (`evaluation/results/prod_stats.json`, made by `python evaluation/log_stats.py report_out/prod_query_logs.csv --json ...` from Arnav's export of `query_logs`, which stays out of git; the JSON holds aggregates only, no text). The export has 69 rows: 60 from the deployed server, 4 from the laptop and 5 with no recorded source. Only the 60 production requests are counted here, 21 Sep to 1 Dec 2026, on 10 days.
+
+| Measure | Value | n |
+|---|---|---|
+| Outcomes | 53 answered, 4 failed, 1 bad link (400), 1 video not added (404), 1 nothing retrieved | 60 requests |
+| Failure rate | 4/58 (6.9%): ServiceUnavailableError 3, APIConnectionError 1 | 58 requests that were not user errors |
+| Server latency | P50 3.8 s, P95 49.7 s, mean 11.7 s, max 62.6 s | 53 answered |
+| Backup model answered (fallback) | 39/53 (74%) | 53 answered |
+| Answered with no citation (often a refusal) | 3/53 | 53 answered |
+| Estimated cost (LiteLLM's price list, an estimate, not a bill) | $0.068 in total; highest day $0.021 (18 Nov, 29 requests) | 53 priced requests |
+
+Cost by day, in US dollars (requests priced / requests): 21 Sep 0.0029 (1/1), 22 Sep 0.0067 (2/2), 14 Oct 0.0020 (4/10), 18 Oct 0.0126 (4/5), 27 Oct 0.0082 (2/2), 18 Nov 0.0206 (29/29), 19 Nov 0.0047 (6/6), 20 Nov 0.0057 (2/2), 30 Nov 0.0012 (2/2), 1 Dec 0.0034 (1/1). With 53 answered requests the P95 rests on the three slowest. Retrieval method: dense on 46 rows, not recorded on 12.
 
 ## Running it locally
 

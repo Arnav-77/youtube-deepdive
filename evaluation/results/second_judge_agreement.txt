@@ -1,0 +1,17 @@
+Agreement between two AI judges from different model families (not accuracy).
+Second judge: gemini-3.6-flash (Gemini, via LiteLLM, temperature 0).
+First judge: Claude Code, evaluation/grounding_labels_agent.yaml.
+Items: the 20 spot-check segments (seed 20261118). The second judge never saw the first judge's labels.
+items with no usable second-judge label: 0
+labelled by second judge (Gemini): 20
+agreement: 100% (20/20)
+rows: second judge (Gemini), columns: first judge (Claude)
+                 supported       partly  unsupported
+supported               19            0            0
+partly                   0            1            0
+unsupported              0            0            0
+With 20 segments this is a rough check of the AI judge, not a reliable agreement measure.
+Cohen's kappa: 1.00
+label counts, second judge (Gemini): supported 19, partly 1, unsupported 0
+label counts, first judge (Claude): supported 19, partly 1, unsupported 0
+n = 20 is small: one changed label moves agreement by 5 points, and kappa is unstable when one label dominates.
